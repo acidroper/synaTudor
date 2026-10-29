@@ -363,3 +363,112 @@ __winfnc NTSTATUS WdfDeviceRetrieveDeviceInterfaceString(WDF_DRIVER_GLOBALS *glo
     return STATUS_SUCCESS;
 }
 WDFFUNC(WdfDeviceRetrieveDeviceInterfaceString, 29)
+
+//Device interface properties - there's no PnP manager, so keep them in memory
+//for the driver to read back
+typedef struct {
+    GUID fmtid;
+    ULONG pid;
+} DEVPROPKEY;
+
+typedef struct {
+    ULONG Size;
+    const GUID *InterfaceClassGUID;
+    const UNICODE_STRING *ReferenceString;
+    const DEVPROPKEY *PropertyKey;
+    ULONG Lcid;
+    ULONG Flags;
+} WDF_DEVICE_INTERFACE_PROPERTY_DATA;
+
+#define STATUS_OBJECT_NAME_NOT_FOUND 0xc0000034
+
+struct iface_prop {
+    struct iface_prop *next;
+    GUID iface;
+    DEVPROPKEY key;
+    ULONG type;
+    ULONG size;
+    uint8_t data[];
+};
+
+static pthread_mutex_t iface_props_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct iface_prop *iface_props;
+
+static struct iface_prop **find_iface_prop(const WDF_DEVICE_INTERFACE_PROPERTY_DATA *prop_data) {
+    struct iface_prop **pprop;
+    for(pprop = &iface_props; *pprop; pprop = &(*pprop)->next) {
+        struct iface_prop *prop = *pprop;
+        if(memcmp(&prop->iface, prop_data->InterfaceClassGUID, sizeof(GUID)) == 0 && memcmp(&prop->key, prop_data->PropertyKey, sizeof(DEVPROPKEY)) == 0) break;
+    }
+    return pprop;
+}
+
+__winfnc NTSTATUS WdfDeviceAssignInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, const WDF_DEVICE_INTERFACE_PROPERTY_DATA *prop_data, ULONG type, ULONG size, const void *data) {
+    log_debug("Assigning device interface property [pid %u type 0x%x size %u]", prop_data->PropertyKey->pid, type, size);
+
+    struct iface_prop *prop = (struct iface_prop*) malloc(sizeof(struct iface_prop) + size);
+    if(!prop) return winerr_from_errno();
+    prop->iface = *prop_data->InterfaceClassGUID;
+    prop->key = *prop_data->PropertyKey;
+    prop->type = type;
+    prop->size = size;
+    if(size) memcpy(prop->data, data, size);
+
+    //Replace any old value
+    cant_fail_ret(pthread_mutex_lock(&iface_props_lock));
+    struct iface_prop **pold = find_iface_prop(prop_data), *old = *pold;
+    if(old) *pold = old->next;
+    prop->next = iface_props;
+    iface_props = prop;
+    cant_fail_ret(pthread_mutex_unlock(&iface_props_lock));
+
+    free(old);
+    return STATUS_SUCCESS;
+}
+WDFFUNC(WdfDeviceAssignInterfaceProperty, 50)
+
+__winfnc NTSTATUS WdfDeviceAllocAndQueryInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, const WDF_DEVICE_INTERFACE_PROPERTY_DATA *prop_data, int pool_type, WDF_OBJECT_ATTRIBUTES *mem_attrs, WDFOBJECT *out_mem, ULONG *out_type) {
+    cant_fail_ret(pthread_mutex_lock(&iface_props_lock));
+    struct iface_prop *prop = *find_iface_prop(prop_data);
+    void *data = NULL;
+    if(prop && prop->size) {
+        data = malloc(prop->size);
+        if(data) memcpy(data, prop->data, prop->size);
+    }
+    cant_fail_ret(pthread_mutex_unlock(&iface_props_lock));
+
+    if(!prop) {
+        log_debug("Queried unknown device interface property [pid %u]", prop_data->PropertyKey->pid);
+        return STATUS_OBJECT_NAME_NOT_FOUND;
+    }
+    if(prop->size && !data) return winerr_from_errno();
+
+    struct wdf_memory *mem = wdf_create_memory(globals, mem_attrs, data, prop->size, true);
+    if(!mem) {
+        free(data);
+        return winerr_from_errno();
+    }
+
+    *out_mem = &mem->object;
+    *out_type = prop->type;
+    return STATUS_SUCCESS;
+}
+WDFFUNC(WdfDeviceAllocAndQueryInterfaceProperty, 51)
+
+__winfnc NTSTATUS WdfDeviceQueryInterfaceProperty(WDF_DRIVER_GLOBALS *globals, WDFOBJECT device_obj, const WDF_DEVICE_INTERFACE_PROPERTY_DATA *prop_data, ULONG buf_len, void *buf, ULONG *out_len, ULONG *out_type) {
+    NTSTATUS status = STATUS_SUCCESS;
+
+    cant_fail_ret(pthread_mutex_lock(&iface_props_lock));
+    struct iface_prop *prop = *find_iface_prop(prop_data);
+    if(!prop) status = STATUS_OBJECT_NAME_NOT_FOUND;
+    else {
+        *out_len = prop->size;
+        *out_type = prop->type;
+        if(buf_len < prop->size) status = STATUS_BUFFER_TOO_SMALL;
+        else if(prop->size) memcpy(buf, prop->data, prop->size);
+    }
+    cant_fail_ret(pthread_mutex_unlock(&iface_props_lock));
+
+    return status;
+}
+WDFFUNC(WdfDeviceQueryInterfaceProperty, 52)

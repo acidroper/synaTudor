@@ -1,6 +1,7 @@
 #ifndef LIBTUDOR_WINAPI_INTERNAL_H
 #define LIBTUDOR_WINAPI_INTERNAL_H
 
+#include <time.h>
 #include "api.h"
 
 //Threading
@@ -20,6 +21,7 @@ struct win_sync_object {
 };
 
 DWORD win_wait_sync_obj(HANDLE handle, DWORD timeout);
+void win_get_abs_timeout(struct timespec *time, DWORD timeout);
 
 HANDLE win_create_event(const char *name, bool initial_state, bool manual_reset);
 void win_set_event(HANDLE evt);

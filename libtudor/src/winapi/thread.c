@@ -41,11 +41,10 @@ static DWORD thread_wait(struct win_thread *thread, DWORD timeout) {
         cant_fail_ret(pthread_join(thread->thread, NULL));
     } else {
         struct timespec time;
-        time.tv_nsec = timeout * 10000000L;
-        time.tv_sec = timeout / 1000L;
+        win_get_abs_timeout(&time, timeout);
         int err = pthread_timedjoin_np(thread->thread, NULL, &time);
         if(err == ETIMEDOUT) return WAIT_TIMEOUT;
-        cant_fail(err);
+        cant_fail_ret(err);
     }
 
     thread->has_detached = TRUE;
@@ -134,3 +133,19 @@ __winfnc void ExitThread(DWORD exit_code) {
     pthread_exit((void*) (uintptr_t) exit_code);
 }
 WINAPI(ExitThread)
+
+__winfnc void FreeLibraryAndExitThread(HANDLE module, DWORD exit_code) {
+    //The CRT's thread wrapper calls this with a handle from GetModuleHandleExW(FROM_ADDRESS), which
+    //doesn't take a module reference here - so there's nothing to free
+    ExitThread(exit_code);
+}
+WINAPI(FreeLibraryAndExitThread)
+
+__winfnc BOOL TerminateThread(HANDLE handle, DWORD exit_code) {
+    //Threads can't be killed safely - the driver only does this as a fallback after a timed out wait
+    struct win_thread *thread = (struct win_thread*) handle->data;
+    log_error("Driver attempted to terminate thread %u - not supported", thread->thread_id);
+    winerr_set();
+    return FALSE;
+}
+WINAPI(TerminateThread)

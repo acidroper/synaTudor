@@ -121,3 +121,8 @@ __winfnc int lstrcmpW(const char16_t *a, const char16_t *b) {
     return memcmp(a, b, a_len * sizeof(char16_t));
 }
 WINAPI(lstrcmpW);
+
+__winfnc UINT GetConsoleOutputCP() {
+    return 65001; //UTF-8
+}
+WINAPI(GetConsoleOutputCP)

@@ -54,3 +54,13 @@ __winfnc void *LocalFree(void *mem) {
     return NULL;
 }
 WINAPI(LocalFree)
+
+__winfnc void *CoTaskMemAlloc(SIZE_T size) {
+    return malloc(size);
+}
+WINAPI(CoTaskMemAlloc)
+
+__winfnc void CoTaskMemFree(void *mem) {
+    free(mem);
+}
+WINAPI(CoTaskMemFree)

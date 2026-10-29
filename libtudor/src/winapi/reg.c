@@ -191,3 +191,26 @@ __winfnc LONG RegSetValueExW(HANDLE hkey, const char16_t *val_name, DWORD resv, 
     return suc ? ERROR_SUCCESS : WINERR_SET_CODE;
 }
 WINAPI(RegSetValueExW)
+
+//Registry keys never have subkeys - the driver only enumerates the WinBio account list
+__winfnc LONG RegQueryInfoKeyW(HANDLE hkey, char16_t *class, DWORD *class_len, DWORD *resv, DWORD *num_subkeys, DWORD *max_subkey_len, DWORD *max_class_len, DWORD *num_vals, DWORD *max_val_name_len, DWORD *max_val_len, DWORD *sec_descr_len, void *last_write_time) {
+    log_debug("RegQueryInfoKeyW on key '%s' - reporting no subkeys", key_name(hkey));
+    if(class && class_len && *class_len > 0) class[0] = 0;
+    if(class_len) *class_len = 0;
+    if(num_subkeys) *num_subkeys = 0;
+    if(max_subkey_len) *max_subkey_len = 0;
+    if(max_class_len) *max_class_len = 0;
+    if(num_vals) *num_vals = 0;
+    if(max_val_name_len) *max_val_name_len = 0;
+    if(max_val_len) *max_val_len = 0;
+    if(sec_descr_len) *sec_descr_len = 0;
+    if(last_write_time) memset(last_write_time, 0, 8);
+    return ERROR_SUCCESS;
+}
+WINAPI(RegQueryInfoKeyW)
+
+__winfnc LONG RegEnumKeyExW(HANDLE hkey, DWORD idx, char16_t *name, DWORD *name_len, DWORD *resv, char16_t *class, DWORD *class_len, void *last_write_time) {
+    log_debug("RegEnumKeyExW on key '%s' index %u - reporting no subkeys", key_name(hkey), idx);
+    return ERROR_NO_MORE_ITEMS;
+}
+WINAPI(RegEnumKeyExW)

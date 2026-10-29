@@ -1,26 +1,26 @@
 #include "internal.h"
 
-extern uint8_t _binary_libtudor_synaFpAdapter104_dll_start, _binary_libtudor_synaFpAdapter104_dll_end;
-extern uint8_t _binary_libtudor_synaWudfBioUsb104_dll_start, _binary_libtudor_synaWudfBioUsb104_dll_end;
+extern uint8_t _binary_libtudor_synaFpAdapter108_dll_start, _binary_libtudor_synaFpAdapter108_dll_end;
+extern uint8_t _binary_libtudor_synaWudfBioUsb108_dll_start, _binary_libtudor_synaWudfBioUsb108_dll_end;
 
 #define NUM_WINDRV_DLLS 2
 struct windrv_dll tudor_windrv_dlls[] = {
     {
         .module = {
-            .name = "synaFpAdapter104.dll",
-            .cmdline = "synaFpAdapter104.dll",
+            .name = "synaFpAdapter108.dll",
+            .cmdline = "synaFpAdapter108.dll",
             .environ = (const char*[]) { NULL }
         },
-        .pe_image = &_binary_libtudor_synaFpAdapter104_dll_start, .pe_image_end = &_binary_libtudor_synaFpAdapter104_dll_end,
+        .pe_image = &_binary_libtudor_synaFpAdapter108_dll_start, .pe_image_end = &_binary_libtudor_synaFpAdapter108_dll_end,
         .is_adapter = true, .is_driver = false
     },
     {
         .module = {
-            .name = "synaWudfBioUsb104.dll",
-            .cmdline = "synaWudfBioUsb104.dll",
+            .name = "synaWudfBioUsb108.dll",
+            .cmdline = "synaWudfBioUsb108.dll",
             .environ = (const char*[]) { NULL }
         },
-        .pe_image = &_binary_libtudor_synaWudfBioUsb104_dll_start, .pe_image_end = &_binary_libtudor_synaWudfBioUsb104_dll_end,
+        .pe_image = &_binary_libtudor_synaWudfBioUsb108_dll_start, .pe_image_end = &_binary_libtudor_synaWudfBioUsb108_dll_end,
         .is_adapter = false, .is_driver = true
     }
 };
@@ -75,6 +75,8 @@ bool tudor_init() {
             log_error("Error loading driver DLL!");
             return false;
         }
+        dll->module.image_base = dll->image.base_addr;
+        dll->module.image_size = dll->image.image_size;
         winmodule_register(&dll->module);
         log_info("Loaded driver DLL '%s' [%ld bytes]", dll->module.name, dll->pe_image_end - dll->pe_image);
 

@@ -86,13 +86,20 @@ __winfnc BOOL FreeLibrary(HANDLE handle) {
 }
 WINAPI(FreeLibrary)
 
+//There's no process executable module - substitute the calling module for it
+static HANDLE get_process_module_handle() {
+    return cur_module ? cur_module->handle : NULL;
+}
+
 __winfnc HANDLE GetModuleHandleA(const char *name) {
+    if(!name) return get_process_module_handle();
     struct winmodule *module = (struct winmodule*) winmodule_find(name);
     return module ? module->handle : NULL;
 }
 WINAPI(GetModuleHandleA)
 
 __winfnc HANDLE GetModuleHandleW(const char16_t *name) {
+    if(!name) return get_process_module_handle();
     char *cname = winstr_to_str(name);
     struct winmodule *module = (struct winmodule*) winmodule_find(cname);
     free(cname);
@@ -103,8 +110,28 @@ WINAPI(GetModuleHandleW)
 #define GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS 0x00000004
 __winfnc BOOL GetModuleHandleExW(DWORD flags, const char16_t *name, HANDLE *out) {
     if(flags & GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS) {
-        log_warn("GetModuleHandleExW called with unsupported flag GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS! [addr=%p]", name);
-        return FALSE;
+        //Find the loaded image containing the address
+        uint8_t *addr = (uint8_t*) name;
+        HANDLE handle = NULL;
+
+        cant_fail_ret(pthread_rwlock_rdlock(&modules_lock));
+        for(struct winmodule *m = modules_head; m != NULL; m = m->next) {
+            uint8_t *base = (uint8_t*) m->image_base;
+            if(base && base <= addr && addr < base + m->image_size) {
+                handle = m->handle;
+                break;
+            }
+        }
+        cant_fail_ret(pthread_rwlock_unlock(&modules_lock));
+
+        if(!handle) {
+            log_warn("GetModuleHandleExW called with address %p outside of any loaded module!", addr);
+            winerr_set();
+            return FALSE;
+        }
+
+        *out = handle;
+        return TRUE;
     }
 
     char *cname = winstr_to_str(name);

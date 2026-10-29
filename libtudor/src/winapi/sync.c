@@ -10,6 +10,17 @@ DWORD win_wait_sync_obj(HANDLE handle, DWORD timeout) {
     return obj->wait_fnc(obj, timeout);
 }
 
+void win_get_abs_timeout(struct timespec *time, DWORD timeout) {
+    //pthread timed waits take an absolute CLOCK_REALTIME deadline
+    cant_fail(clock_gettime(CLOCK_REALTIME, time));
+    time->tv_sec += timeout / 1000;
+    time->tv_nsec += (long) (timeout % 1000) * 1000000L;
+    if(time->tv_nsec >= 1000000000L) {
+        time->tv_sec++;
+        time->tv_nsec -= 1000000000L;
+    }
+}
+
 typedef struct {
     void *DebugInfo;
     LONG LockCount;
@@ -120,14 +131,13 @@ static DWORD evt_wait(struct sync_event *evt, DWORD timeout) {
     while(!evt->state) {
         if(timeout != INFINITE) {
             struct timespec time;
-            time.tv_nsec = timeout * 10000000L;
-            time.tv_sec = timeout / 1000L;
+            win_get_abs_timeout(&time, timeout);
             int err = pthread_cond_timedwait(&evt->cond, &evt->lock, &time);
             if(err == ETIMEDOUT) {
                 res = WAIT_TIMEOUT;
                 break;
             }
-            cant_fail(err);
+            cant_fail_ret(err);
         } else cant_fail_ret(pthread_cond_wait(&evt->cond, &evt->lock));
     }
 

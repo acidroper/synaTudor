@@ -3,6 +3,7 @@
 #include <sys/syscall.h>
 #include <stdarg.h>
 #include <unistd.h>
+#include <string.h>
 #include "internal.h"
 
 typedef struct _SYSTEM_INFO {
@@ -88,3 +89,46 @@ __winfnc BOOL ConvertStringSecurityDescriptorToSecurityDescriptorW(const char16_
     return TRUE;
 }
 WINAPI(ConvertStringSecurityDescriptorToSecurityDescriptorW)
+
+__winfnc UINT GetSystemDirectoryA(char *buf, UINT size) {
+    static const char sys_dir[] = "C:\\Windows\\system32";
+    if(size < sizeof(sys_dir)) return sizeof(sys_dir);
+    memcpy(buf, sys_dir, sizeof(sys_dir));
+    return sizeof(sys_dir) - 1;
+}
+WINAPI(GetSystemDirectoryA)
+
+//Configuration manager - there's no device tree to query or reset, so fail every call
+#define CR_FAILURE 0x13
+#define CR_NO_SUCH_DEVNODE 0x0d
+
+__winfnc DWORD CM_Locate_DevNodeW(DWORD *dev_inst, const char16_t *dev_id, ULONG flags) {
+    log_warn("CM_Locate_DevNodeW called - device nodes aren't supported");
+    return CR_NO_SUCH_DEVNODE;
+}
+WINAPI(CM_Locate_DevNodeW)
+
+__winfnc DWORD CM_Setup_DevNode(DWORD dev_inst, ULONG flags) {
+    log_warn("CM_Setup_DevNode called - device nodes aren't supported");
+    return CR_FAILURE;
+}
+WINAPI(CM_Setup_DevNode)
+
+__winfnc DWORD CM_Query_And_Remove_SubTreeA(DWORD dev_inst, int *veto_type, char *veto_name, ULONG veto_name_len, ULONG flags) {
+    log_warn("CM_Query_And_Remove_SubTreeA called - device nodes aren't supported");
+    return CR_FAILURE;
+}
+WINAPI(CM_Query_And_Remove_SubTreeA)
+
+__winfnc DWORD CM_Get_Device_Interface_List_SizeA(ULONG *len, GUID *iface_class, const char *dev_id, ULONG flags) {
+    log_warn("CM_Get_Device_Interface_List_SizeA called - device nodes aren't supported");
+    if(len) *len = 0;
+    return CR_FAILURE;
+}
+WINAPI(CM_Get_Device_Interface_List_SizeA)
+
+__winfnc DWORD CM_Get_Device_Interface_ListA(GUID *iface_class, const char *dev_id, char *buf, ULONG buf_len, ULONG flags) {
+    log_warn("CM_Get_Device_Interface_ListA called - device nodes aren't supported");
+    return CR_FAILURE;
+}
+WINAPI(CM_Get_Device_Interface_ListA)

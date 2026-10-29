@@ -9,4 +9,6 @@ subdir('libtudor')
 subdir('cli')
 subdir('tudor-host')
 subdir('tudor-host-launcher')
-subdir('libfprint-tod')
+if get_option('LIBFPRINT_TOD')
+    subdir('libfprint-tod')
+endif

@@ -34,6 +34,8 @@ libtudor_src = [
     'src/winapi/suspend.c',
     'src/winapi/io.c',
     'src/winapi/system.c',
+    'src/winapi/user.c',
+    'src/winapi/power.c',
 
     'src/winapi/crypt/rsa_aes.c',
     'src/winapi/crypt/evp_digest.c',
@@ -65,8 +67,8 @@ libtudor_src = [
 ]
 
 driver_dll_names = [
-    'synaFpAdapter104.dll',
-    'synaWudfBioUsb104.dll'
+    'synaFpAdapter108.dll',
+    'synaWudfBioUsb108.dll'
 ]
 
 add_global_arguments('-Wno-incompatible-pointer-types', language : 'c')
