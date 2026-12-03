@@ -179,15 +179,6 @@ static void verify_cb(tudor_async_res_t *res, bool success, struct handler_state
         abort();
     }
 
-    //If we're retrying, start again
-    if(!success) {
-        init_action(state);
-        if(!tudor_verify(state->dev, state->action.verify.guid, state->action.verify.finger, &state->action.verify.retry, &state->action.verify.matches, &state->async_res)) {
-            log_error("Couldn't start verify action retry!");
-            abort();
-        }
-    }
-
     //Send response
     struct ipc_msg_resp_verify msg = {
         .type = IPC_MSG_RESP_VERIFY,
@@ -199,13 +190,10 @@ static void verify_cb(tudor_async_res_t *res, bool success, struct handler_state
     if(success) {
         log_info("Verify GUID %08x... finger %d -> %s match", state->action.verify.guid.PartA, state->action.verify.finger, msg.did_match ? "does" : "doesn't");
     } else {
-        log_info("Verify GUID %08x... finger %d capture error -> retrying...", state->action.verify.guid.PartA, state->action.verify.finger);
+        log_info("Verify GUID %08x... finger %d capture error -> requesting retry", state->action.verify.guid.PartA, state->action.verify.finger);
     }
 
     cant_fail_ret(pthread_mutex_unlock(&state->lock));
-
-    //Only set the callback now to avoid reentrance issues
-    if(!success) tudor_set_async_callback(state->async_res, (tudor_async_cb_fnc*) verify_cb, state);
 }
 
 static void identify_cb(tudor_async_res_t *res, bool success, struct handler_state *state) {
@@ -220,15 +208,6 @@ static void identify_cb(tudor_async_res_t *res, bool success, struct handler_sta
     if(!success && !state->action.identify.retry) {
         log_error("Identify action failed!");
         abort();
-    }
-
-    //If we're retrying, start again
-    if(!success) {
-        init_action(state);
-        if(!tudor_identify(state->dev, &state->action.identify.retry, &state->action.identify.has_match, &state->action.identify.guid, &state->action.identify.finger, &state->async_res)) {
-            log_error("Couldn't start identify action retry!");
-            abort();
-        }
     }
 
     //Send response
@@ -246,13 +225,10 @@ static void identify_cb(tudor_async_res_t *res, bool success, struct handler_sta
     } else if(success) {
         log_info("Identify result -> no match");
     } else {
-        log_info("Identify capture error -> retrying...");
+        log_info("Identify capture error -> requesting retry");
     }
 
     cant_fail_ret(pthread_mutex_unlock(&state->lock));
-
-    //Only set the callback now to avoid reentrance issues
-    if(!success) tudor_set_async_callback(state->async_res, (tudor_async_cb_fnc*) identify_cb, state);
 }
 
 static inline bool handle_msg(struct handler_state *state, enum ipc_msg_type type) {
